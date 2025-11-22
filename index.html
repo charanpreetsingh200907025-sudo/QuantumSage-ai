@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>QuantumSage Ultimate GPT Online</title>
+<style>
+body { font-family: Arial, sans-serif; background:#0b0b23; color:#fff; margin:0; padding:0; }
+#chat { max-width:850px; margin:50px auto; padding:25px; background:#1a1a3d; border-radius:20px; min-height:650px; overflow-y:auto; box-shadow:0 0 30px #000; }
+.message { margin:14px 0; padding:16px 18px; border-radius:16px; line-height:1.6; word-wrap:break-word; opacity:0; transform: translateY(20px); animation:fadeIn 0.3s forwards; position:relative; }
+.user { background:#3333ff; text-align:right; color:#fff; }
+.ai { background:#4444aa; text-align:left; color:#fff; }
+.source { font-size:0.8em; color:#ffdd57; margin-top:6px; cursor:pointer; }
+.expanded-source { display:none; background:#222255; padding:10px; margin-top:4px; border-radius:8px; font-size:0.75em; white-space:pre-wrap; }
+.timestamp { font-size:0.7em; color:#ccc; margin-top:4px; text-align:right; }
+#inputArea { display:flex; max-width:850px; margin:0 auto; margin-top:12px; padding:0 20px; }
+#userInput { flex:1; padding:16px; border-radius:6px; border:none; }
+#sendBtn, #voiceBtn { padding:16px; margin-left:6px; border-radius:6px; border:none; cursor:pointer; font-weight:bold; }
+#sendBtn { background:#00ff99; color:#000; }
+#voiceBtn { background:#ff9933; color:#000; }
+@keyframes fadeIn { to { opacity:1; transform: translateY(0); } }
+h2,h3,h4{margin:6px 0;}
+ul{margin:4px 0 6px 20px;}
+ol{margin:4px 0 6px 20px;}
+</style>
+</head>
+<body>
+
+<div id="chat">
+  <div class="message ai">
+    Greetings, traveler! I am <strong>QuantumSage Ultimate GPT Online</strong>. I fetch data dynamically from free APIs. Ask me anything!
+  </div>
+</div>
+
+<div id="inputArea">
+  <input type="text" id="userInput" placeholder="Ask me anything..." autofocus/>
+  <button id="sendBtn">Send</button>
+  <button id="voiceBtn">🎤</button>
+</div>
+
+<script>
+const chat=document.getElementById('chat');
+const input=document.getElementById('userInput');
+const sendBtn=document.getElementById('sendBtn');
+const voiceBtn=document.getElementById('voiceBtn');
+
+function appendMessage(sender,text,sources=[]){
+  const div=document.createElement('div');
+  div.className='message '+sender;
+  div.innerHTML=text.replace(/\\n/g,'<br>');
+  sources.forEach(src=>{
+    const sdiv=document.createElement('div');
+    sdiv.className='source';
+    sdiv.innerText=src.label;
+    const exDiv=document.createElement('div');
+    exDiv.className='expanded-source';
+    exDiv.innerText=src.content;
+    sdiv.onclick=()=> exDiv.style.display=exDiv.style.display==='none'?'block':'none';
+    div.appendChild(sdiv);
+    div.appendChild(exDiv);
+  });
+  const timestamp=document.createElement('div');
+  timestamp.className='timestamp';
+  timestamp.innerText=new Date().toLocaleTimeString();
+  div.appendChild(timestamp);
+  chat.appendChild(div);
+  chat.scrollTop=chat.scrollHeight;
+}
+
+function isGreeting(text){
+  const greetings=["hi","hello","hey","yo"];
+  return greetings.includes(text.toLowerCase().trim());
+}
+
+// ---------------- FREE API FETCH ----------------
+async function fetchWikipedia(query){
+  try{
+    const res=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`);
+    const data=await res.json();
+    return data.extract||"";
+  }catch(e){ return ""; }
+}
+
+async function fetchDuckDuckGo(query){
+  try{
+    const res=await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_redirect=1`);
+    const data=await res.json();
+    return data.AbstractText||"";
+  }catch(e){ return ""; }
+}
+
+async function fetchRestCountries(query){
+  try{
+    const res=await fetch(`https://restcountries.com/v3.1/name/${encodeURIComponent(query)}`);
+    const data=await res.json();
+    if(data[0]){
+      return `Country: ${data[0].name.common}, Capital: ${data[0].capital?.[0] || 'N/A'}, Population: ${data[0].population}`;
+    }
+    return "";
+  }catch(e){ return ""; }
+}
+
+// ---------------- MULTI-STEP SYNTHESIS ----------------
+async function multiStepSynthesis(query){
+  if(isGreeting(query)){
+    return {text:"Greetings, traveler! How may I assist you on your journey today?",sources:[]};
+  }
+  let sources=[];
+  const [wiki,ddg,country]=await Promise.all([fetchWikipedia(query),fetchDuckDuckGo(query),fetchRestCountries(query)]);
+  if(wiki) sources.push({label:"Wikipedia",content:wiki});
+  if(ddg) sources.push({label:"DuckDuckGo",content:ddg});
+  if(country) sources.push({label:"RestCountries",content:country});
+  
+  let essay="<h2>QuantumSage Analysis</h2>\n";
+  if(sources.length===0){
+    essay+="<ul><li>No data found from free sources.</li></ul>";
+  } else {
+    sources.forEach(s=>{ essay+=`<h3>${s.label}</h3><ul><li>${s.content}</li></ul>`; });
+  }
+  essay+="<h3>Analysis / Summary</h3><ol><li>Answer synthesized from multiple free sources.</li></ol>";
+  return {text:essay,sources};
+}
+
+// ---------------- QUERY HANDLER ----------------
+async function handleQuery(query){
+  appendMessage('user',query);
+  if(query.trim()==="") return;
+  const result=await multiStepSynthesis(query);
+  appendMessage('ai',result.text,result.sources);
+  speak(result.text.replace(/<[^>]*>?/gm,''));
+}
+
+// ---------------- VOICE ----------------
+function speak(text){
+  if('speechSynthesis' in window){
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='en-US';
+    speechSynthesis.speak(u);
+  }
+}
+
+function startVoiceRecognition(){
+  if(!('webkitSpeechRecognition' in window)){ alert("Voice not supported"); return; }
+  const r=new webkitSpeechRecognition();
+  r.lang='en-US'; r.interimResults=false; r.maxAlternatives=1;
+  r.start();
+  r.onresult=(e)=>{ const s=e.results[0][0].transcript; input.value=s; handleQuery(s); }
+}
+
+// ---------------- EVENTS ----------------
+sendBtn.addEventListener('click',()=>{ const q=input.value.trim(); if(q){ handleQuery(q); input.value=''; }});
+input.addEventListener('keypress',(e)=>{ if(e.key==='Enter') sendBtn.click(); });
+voiceBtn.addEventListener('click',startVoiceRecognition);
+</script>
+</body>
+</html>
